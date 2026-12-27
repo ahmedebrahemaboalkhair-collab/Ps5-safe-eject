@@ -1,0 +1,33 @@
+name: Build PS5 ELF
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make wget tar
+
+      - name: Download PS5 Payload SDK
+        run: |
+          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.tar.gz
+          sudo tar -xzf ps5-payload-sdk.tar.gz -C /opt/
+
+      - name: Build eject_usb.elf
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+        run: make
+
+      - name: Upload ELF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: eject_usb-elf
+          path: eject_usb.elf
