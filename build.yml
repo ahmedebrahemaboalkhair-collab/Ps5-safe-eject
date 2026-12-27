@@ -1,0 +1,62 @@
+name: Build Abu Al-Khair PS5 Safe Eject App
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl wget jq tar zip
+
+      - name: Download PS5 Payload SDK
+        run: |
+          URL=$(curl -s https://api.github.com/repos/ps5-payload-dev/sdk/releases/latest | jq -r '.assets[] | select(.name | test("tar.gz$")) | .browser_download_url' | head -n1)
+          mkdir -p /tmp/ps5sdk
+          if [ -n "$URL" ] && [ "$URL" != "null" ]; then
+            wget -O /tmp/ps5-payload-sdk.tar.gz "$URL"
+            tar -xzf /tmp/ps5-payload-sdk.tar.gz -C /tmp/ps5sdk
+          else
+            git clone https://github.com/ps5-payload-dev/sdk.git /tmp/ps5sdk/src
+            make -C /tmp/ps5sdk/src
+          fi
+          CLANG_PATH=$(find /tmp/ps5sdk -type f -name "prospero-clang" | head -n1)
+          if [ -z "$CLANG_PATH" ]; then
+            echo "prospero-clang not found!"
+            exit 1
+          fi
+          SDK_DIR=$(dirname $(dirname "$CLANG_PATH"))
+          echo "PS5_PAYLOAD_SDK=$SDK_DIR" >> $GITHUB_ENV
+
+      - name: Build eboot.bin
+        run: |
+          make clean
+          make
+
+      - name: Package ABUK00001 app folder
+        run: |
+          mkdir -p dist/ABUK00001/sce_sys
+          cp eboot.bin dist/ABUK00001/eboot.bin
+          cp ABUK00001/sce_sys/param.json dist/ABUK00001/sce_sys/param.json
+          cp ABUK00001/sce_sys/icon0.png dist/ABUK00001/sce_sys/icon0.png
+          cd dist && zip -r ../AbuAlKhair_PS5_SafeEject_ABUK00001.zip ABUK00001
+
+      - name: Release App & eboot.bin
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Abu Al-Khair PS5 Safe Eject (Offline App)
+          files: |
+            eboot.bin
+            AbuAlKhair_PS5_SafeEject_ABUK00001.zip
