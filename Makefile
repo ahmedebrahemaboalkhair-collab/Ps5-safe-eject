@@ -1,12 +1,13 @@
-CC      := $(PS5_PAYLOAD_SDK)/bin/prospero-clang
-CFLAGS  := -Wall -O2
-TARGET  := eject_usb.elf
-SRCS    := eject_usb.c
+CC := $(PS5_PAYLOAD_SDK)/bin/prospero-clang
+CFLAGS := -O2 -Wall -Wextra
+
+TARGET := eject_usb.elf
+SRC := eject_usb.c
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS)
-	$(CC) $(CFLAGS) -o $@ $^
+$(TARGET): $(SRC)
+	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
 	rm -f $(TARGET)
