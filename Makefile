@@ -1,14 +1,13 @@
 CC := $(PS5_PAYLOAD_SDK)/bin/prospero-clang
-CFLAGS := -O2 -Wall -Wextra -I$(PS5_PAYLOAD_SDK)/target/include
-LDFLAGS := -L$(PS5_PAYLOAD_SDK)/target/lib -lSDL2 -lSceUserService -lScePad -lm
+CFLAGS := -O2 -Wall -Wextra
 
-TARGET := eboot.bin
-SRC := main.c
+TARGET := eject_usb.elf
+SRC := eject_usb.c
 
 all: $(TARGET)
 
 $(TARGET): $(SRC)
-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
 	rm -f $(TARGET)
