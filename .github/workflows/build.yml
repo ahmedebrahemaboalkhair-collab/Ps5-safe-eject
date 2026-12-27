@@ -14,17 +14,38 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make wget tar
+          sudo apt-get install -y clang lld make wget tar unzip curl jq git
 
       - name: Download PS5 Payload SDK
         run: |
-          wget -q https://github.com/ps5-payload-dev/sdk/releases/latest/download/ps5-payload-sdk.tar.gz
-          sudo tar -xzf ps5-payload-sdk.tar.gz -C /opt/
+          RELEASE_JSON=$(curl -s https://api.github.com/repos/ps5-payload-dev/sdk/releases/latest)
+          ASSET_URL=$(echo "$RELEASE_JSON" | jq -r '.assets[]? | select(.name | test("\\.(tar\\.gz|tgz|zip)$")) | .browser_download_url' | head -n 1)
+          echo "Found asset: $ASSET_URL"
+          if [ -n "$ASSET_URL" ] && [ "$ASSET_URL" != "null" ]; then
+            wget -O sdk_archive "$ASSET_URL"
+            sudo mkdir -p /opt/ps5-payload-sdk
+            if [[ "$ASSET_URL" == *.zip ]]; then
+              sudo unzip -q sdk_archive -d /opt/
+            else
+              sudo tar -xzf sdk_archive -C /opt/
+            fi
+          else
+            echo "No release archive found, cloning repository instead..."
+            sudo git clone --depth 1 https://github.com/ps5-payload-dev/sdk.git /opt/ps5-payload-sdk
+            sudo make -C /opt/ps5-payload-sdk
+          fi
+          ls -la /opt/
 
       - name: Build eject_usb.elf
         env:
           PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
-        run: make
+        run: |
+          SDK_DIR=$(find /opt -maxdepth 2 -name "prospero-clang" -exec dirname {} \; | xargs -r dirname | head -n 1)
+          if [ -n "$SDK_DIR" ]; then
+            export PS5_PAYLOAD_SDK="$SDK_DIR"
+          fi
+          echo "Using PS5_PAYLOAD_SDK=$PS5_PAYLOAD_SDK"
+          make
 
       - name: Upload ELF artifact
         uses: actions/upload-artifact@v4
